@@ -1552,6 +1552,16 @@ bool qcfw_cpdir(const char* srcDirPath, const char* destDirPath)
 	return result;
 }
 
+struct ros_s
+{
+	uint64_t offset1; // 0x20 or 0x700010
+	uint64_t offset2; // 0x20 or 0x700010
+
+	uint64_t region_size; // 0xE00000
+
+	uint64_t unknown; // 0
+};
+
 bool qcfw_install_qcfw()
 {
 	bool is_nor = qcfw_is_nor();
@@ -1577,6 +1587,24 @@ bool qcfw_install_qcfw()
 	{
 		PrintString(L"Reinstall HFW once then try again.", XAI_PLUGIN, TEX_ERROR);
 		return false;
+	}
+
+	if (is_emmc)
+	{
+		ros_s ros;
+		ros.offset1 = 0;
+		ros.offset2 = 0;
+		ros.region_size = 0;
+		ros.unknown = 1;
+		
+		if (!qcfw_emmc_read(0xC0000, &ros, sizeof(ros), 512))
+			return false;
+
+		if ((ros.offset1 != 0x700010) || (ros.offset2 != 0x700010) || (ros.region_size != 0xE00000) || (ros.unknown != 0))
+		{
+			PrintString(L"ros header check failed!", XAI_PLUGIN, TEX_ERROR);
+			return false;
+		}
 	}
 
 	const char* coreos_path = "/dev_usb000/qcfw/CoreOS.bin";
